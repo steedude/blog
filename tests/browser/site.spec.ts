@@ -41,17 +41,17 @@ test("search handles Chinese, Unicode normalization, and no results", async ({ p
   await expect(page.getByText("找不到符合條件的文章。", { exact: true })).toBeVisible();
 });
 
-test("table of contents and heading permalinks navigate to real sections", async ({ page }) => {
+test("heading permalinks navigate directly to article sections", async ({ page }) => {
   await page.goto("/zh-TW/posts/postman-datasets");
-  await page.locator("summary", { hasText: "文章目錄" }).click();
-  const target = page.getByRole("navigation", { name: "文章目錄" }).getByRole("link").first();
+  await expect(page.locator("article summary", { hasText: "文章目錄" })).toHaveCount(0);
+  const heading = page.locator("article h2[id]").first();
+  const target = heading.getByRole("link");
   const href = await target.getAttribute("href");
   await target.click();
   expect(decodeURIComponent(new URL(page.url()).hash)).toBe(href);
-  await expect(page.locator("h2[id]").first()).toBeInViewport();
+  await expect(heading).toBeInViewport();
   await page.reload();
-  await expect(page.locator("h2[id]").first()).toBeInViewport();
-  await expect(page.locator("h2[id]").first().getByRole("link")).toHaveAttribute("href", href!);
+  await expect(heading).toBeInViewport();
 });
 
 test("copies code with line breaks and reports clipboard failure", async ({ page, context }) => {
@@ -96,17 +96,16 @@ test("article and search layouts fit the viewport without page overflow", async 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
   await page.goto("/zh-TW/posts/postman-datasets");
-  await page.locator("summary", { hasText: "文章目錄" }).click();
   await page.screenshot({ path: `test-results/article-${testInfo.project.name}.png`, fullPage: true });
 });
 
-test("article navigation and sources work without JavaScript", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
+test("article navigation and sources work without JavaScript", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();
   try {
-    await page.goto("http://127.0.0.1:3139/en/posts/postman-datasets");
-    await page.locator("summary", { hasText: "On this page" }).click();
-    await expect(page.getByRole("navigation", { name: "Table of contents" }).getByRole("link").first()).toBeVisible();
+    await page.goto("/en/posts/postman-datasets");
+    await expect(page.locator("article summary", { hasText: "On this page" })).toHaveCount(0);
+    await expect(page.locator("article h2[id]").first().getByRole("link")).toBeVisible();
     await expect(page.getByRole("link", { name: "Introducing Postman Datasets" })).toBeVisible();
   } finally {
     await context.close();
